@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaFluida — Navegação GPS focada em fluidez</title>
+  <meta name="description" content="Dirija com menos paradas e menos estresse. O RotaFluida prioriza rotas contínuas, evita semáforos e entrega câmera 3D estilo motorista sem anúncios." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%230B1324'/%3E%3Cpath fill='%2300E5FF' d='M54,22 L78,78 L54,66 L30,78 Z'/%3E%3Cpath fill='%2300E676' d='M54,30 L69,69 L54,61 L54,30 Z'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0B1324;
+      --surface: #131D33;
+      --elevated: #1B2945;
+      --cyan: #00E5FF;
+      --green: #00E676;
+      --amber: #FFB300;
+      --red: #FF3D57;
+      --text: #F3F7FF;
+      --muted: #98A8C8;
+      --border: rgba(152, 168, 200, 0.16);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Ambient animated orbs */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.22;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 460px; height: 460px; background: var(--cyan); top: -140px; right: -80px; }
+    .orb-2 { width: 420px; height: 420px; background: var(--green); bottom: 10%; left: -140px; animation-delay: -5s; opacity: 0.16; }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, 28px) scale(1.08); }
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 19, 36, 0.82);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .app-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      box-shadow: 0 6px 20px rgba(0, 229, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    .nav-cta {
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      color: #04131C;
+      font-weight: 800;
+      font-size: 0.88rem;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .nav-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 229, 255, 0.32);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 56px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .hero-copy > * {
+      opacity: 0;
+      transform: translateY(18px);
+      animation: fadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .hero-copy > *:nth-child(1) { animation-delay: 0.05s; }
+    .hero-copy > *:nth-child(2) { animation-delay: 0.14s; }
+    .hero-copy > *:nth-child(3) { animation-delay: 0.22s; }
+    .hero-copy > *:nth-child(4) { animation-delay: 0.30s; }
+    .hero-copy > *:nth-child(5) { animation-delay: 0.38s; }
+
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.32);
+      color: var(--cyan);
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.7);
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot {
+      0% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.7); }
+      70% { box-shadow: 0 0 0 9px rgba(0, 230, 118, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0); }
+    }
+
+    h1 {
+      font-size: clamp(2.15rem, 4.3vw, 3.3rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lead {
+      font-size: 1.08rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+      max-width: 540px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .btn-primary {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 15px 26px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      color: #04131C;
+      font-weight: 800;
+      font-size: 1rem;
+      box-shadow: 0 12px 32px rgba(0, 229, 255, 0.25);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.45) 50%, transparent 70%);
+      transform: translateX(-120%);
+      animation: sheen 4.2s ease-in-out infinite;
+    }
+    @keyframes sheen {
+      0%, 65% { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 38px rgba(0, 230, 118, 0.34);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      padding: 15px 22px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .btn-secondary:hover { border-color: rgba(0, 229, 255, 0.45); transform: translateY(-2px); }
+
+    .meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Phone Mockup with Float + Tilt */
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+      perspective: 1000px;
+    }
+
+    .phone {
+      width: 304px;
+      border-radius: 36px;
+      background: #080F1E;
+      border: 6px solid var(--elevated);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 229, 255, 0.14);
+      overflow: hidden;
+      animation: floatPhone 5.5s ease-in-out infinite;
+      transition: transform 0.25s ease-out;
+      will-change: transform;
+    }
+    @keyframes floatPhone {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .phone-banner {
+      background: var(--surface);
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .banner-arrow {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(0, 230, 118, 0.14);
+      display: grid;
+      place-items: center;
+      color: var(--green);
+      font-weight: 900;
+    }
+
+    .phone-banner .turn {
+      font-size: 0.74rem;
+      color: var(--green);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .phone-banner .street { font-size: 1rem; font-weight: 800; }
+
+    .phone-map {
+      height: 295px;
+      position: relative;
+      background: linear-gradient(180deg, #0D182D 0%, #13223D 100%);
+      overflow: hidden;
+    }
+    .phone-map svg { width: 100%; height: 100%; display: block; }
+
+    .route-flow {
+      stroke-dasharray: 10 10;
+      animation: flowDash 1.1s linear infinite;
+    }
+    @keyframes flowDash {
+      from { stroke-dashoffset: 20; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .gps-pulse {
+      transform-origin: 150px 218px;
+      animation: radarPulse 2.2s ease-out infinite;
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.75); opacity: 0.7; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+
+    .sem-pulse {
+      transform-origin: 177px 96px;
+      animation: radarPulse 2.6s ease-out infinite 0.7s;
+    }
+
+    .map-fab-stack {
+      position: absolute;
+      right: 12px;
+      top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .map-fab {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(11, 19, 36, 0.92);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .map-fab.cyan {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.32);
+    }
+
+    .phone-hud {
+      background: var(--surface);
+      padding: 14px 16px 18px;
+      border-top: 1px solid var(--border);
+    }
+    .hud-chips { display: flex; gap: 6px; margin-bottom: 10px; }
+    .hud-chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 230, 118, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+    }
+    .hud-row { display: flex; align-items: center; justify-content: space-between; }
+    .fluidez-val { font-size: 1.4rem; font-weight: 900; color: var(--green); line-height: 1; }
+    .fluidez-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 4px; display: block; }
+    .speed-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .speed-circle strong { font-size: 1rem; }
+    .speed-circle span { font-size: 0.6rem; color: var(--muted); }
+
+    /* Sections & Reveal */
+    section { padding: 56px 0; }
+    .section-head { max-width: 680px; margin-bottom: 32px; }
+    .section-tag {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.02em; margin-bottom: 10px; }
+    .section-head p { color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 229, 255, 0.35);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+    }
+
+    .card.problem {
+      border-color: rgba(255, 61, 87, 0.28);
+      background: linear-gradient(180deg, rgba(255, 61, 87, 0.08), var(--surface));
+    }
+    .card.problem:hover { border-color: rgba(255, 61, 87, 0.55); }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+      font-size: 1.2rem;
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--cyan);
+    }
+    .card.problem .card-icon {
+      background: rgba(255, 61, 87, 0.15);
+      color: var(--red);
+    }
+    .card h3 { font-size: 1.1rem; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 0.95rem; }
+
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(0, 229, 255, 0.16);
+      color: var(--cyan);
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+
+    .cta-box {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.14), rgba(0, 230, 118, 0.12));
+      border: 1px solid rgba(0, 229, 255, 0.32);
+      border-radius: 26px;
+      padding: 44px 28px;
+      text-align: center;
+    }
+    .cta-box .cta-logo { margin: 0 auto 16px; display: block; width: 58px; height: 58px; border-radius: 16px; }
+    .cta-box p { color: var(--muted); max-width: 520px; margin: 10px auto 24px; }
+
+    footer {
+      padding: 32px 0 44px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.in { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding-top: 38px; }
+      .grid-2, .steps { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .hero-copy > *, .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <svg class="app-logo" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg" aria-label="Logo RotaFluida">
+          <rect width="108" height="108" rx="22" fill="#0B1324"/>
+          <path fill="#00E5FF" d="M54,22 L78,78 L54,66 L30,78 Z"/>
+          <path fill="#00E676" d="M54,30 L69,69 L54,61 L54,30 Z"/>
+        </svg>
+        <span>RotaFluida</span>
+      </div>
+      <a class="nav-cta" href="https://github.com/Andevll/rotafluida-app/releases/download/v1.3.2/RotaFluida-v1.3.2.apk">Baixar APK v1.3.2</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="pill"><span class="live-dot"></span> Android · v1.3.2 · Grátis e sem anúncios</div>
+        <h1>Menos filas, menos semáforos, <span>mais fluidez</span> no volante.</h1>
+        <p class="lead">
+          O RotaFluida é um navegador GPS pensado para quem prefere dirigir em movimento contínuo em vez de ficar preso no anda e para das rotas tradicionais.
+        </p>
+        <div class="actions">
+          <a class="btn-primary" href="https://github.com/Andevll/rotafluida-app/releases/download/v1.3.2/RotaFluida-v1.3.2.apk">
+            Baixar RotaFluida APK
+          </a>
+          <a class="btn-secondary" href="#instalar">Como instalar</a>
+        </div>
+        <div class="meta">
+          <span>Versão 1.3.2 (17 MB)</span>
+          <span>Sem anúncios</span>
+          <span>Sem cadastro obrigatório</span>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone" id="phoneCard" aria-label="Prévia animada da interface do RotaFluida">
+          <div class="phone-banner">
+            <div class="banner-arrow">↑</div>
+            <div>
+              <div class="turn">Em 350 m · Continue reto</div>
+              <div class="street">Av. Independência</div>
+            </div>
+          </div>
+          <div class="phone-map">
+            <svg viewBox="0 0 300 295" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M0 70 H300 M0 155 H300 M0 235 H300 M65 0 V295 M235 0 V295" stroke="rgba(152,168,200,0.14)" stroke-width="10"/>
+              <path d="M150 295 L150 185 C150 150 170 130 175 95 L182 0" stroke="#00E676" stroke-width="10" stroke-linecap="round"/>
+              <path class="route-flow" d="M150 295 L150 185 C150 150 170 130 175 95 L182 0" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+              <circle class="sem-pulse" cx="177" cy="96" r="14" fill="rgba(0,229,255,0.28)"/>
+              <circle cx="177" cy="96" r="10" fill="#0B1324" stroke="#00E5FF" stroke-width="3"/>
+              <circle cx="177" cy="96" r="3.5" fill="#00E5FF"/>
+              <circle class="gps-pulse" cx="150" cy="218" r="24" fill="rgba(0,230,118,0.32)"/>
+              <g transform="translate(150 218)">
+                <polygon points="0,-16 12,11 0,5 -12,11" fill="#00E5FF"/>
+                <polygon points="0,-12 8,8 0,3 0,-12" fill="#00E676"/>
+              </g>
+            </svg>
+            <div class="map-fab-stack">
+              <div class="map-fab">3D</div>
+              <div class="map-fab cyan">+S</div>
+            </div>
+          </div>
+          <div class="phone-hud">
+            <div class="hud-chips">
+              <span class="hud-chip">Anti-Trânsito</span>
+              <span class="hud-chip">Sem semáforos</span>
+            </div>
+            <div class="hud-row">
+              <div>
+                <span class="fluidez-val"><span id="fluidezNum">92</span>% FLUIDEZ</span>
+                <span class="fluidez-lbl">14 min · 8,4 km · 1 semáforo</span>
+              </div>
+              <div class="speed-circle">
+                <strong id="speedNum">54</strong>
+                <span>km/h</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <div class="section-head">
+        <div class="section-tag">O problema</div>
+        <h2>Por que dirigir pela rota "mais curta" cansa tanto?</h2>
+        <p>Apps comuns olham só para distância e tempo teórico, ignorando o desgaste de parar a cada quarteirão.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card problem reveal">
+          <div class="card-icon">!</div>
+          <h3>Rotas curtas presas em filas e semáforos</h3>
+          <p>Chegar estressado por causa de trajetos que te jogam em avenidas travadas e numa sequência interminável de sinais vermelhos.</p>
+        </div>
+        <div class="card problem reveal">
+          <div class="card-icon">!</div>
+          <h3>Excesso de anúncios e rastreamento</h3>
+          <p>Apps de GPS poluídos com propagandas, pop-ups na tela e coleta excessiva de dados enquanto você só quer dirigir em paz.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <div class="section-head">
+        <div class="section-tag">Vantagens e benefícios</div>
+        <h2>Feito para quem valoriza o trajeto fluindo</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card reveal">
+          <div class="card-icon">⚡</div>
+          <h3>Motor Anti-Trânsito com índice de fluidez</h3>
+          <p>Compara opções de rota exibindo o percentual de fluidez, priorizando trajeto contínuo e menos paradas em vez de apenas menos quilômetros.</p>
+        </div>
+        <div class="card reveal">
+          <div class="card-icon">🚦</div>
+          <h3>Modo Sem Semáforos e mapeamento próprio</h3>
+          <p>Botão lateral de 1 toque para cadastrar semáforos na sua localização real de GPS, com aba dedicada para gerenciar, renomear ou remover seus pontos.</p>
+        </div>
+        <div class="card reveal">
+          <div class="card-icon">🧭</div>
+          <h3>Câmera estilo motorista (3D / 2D)</h3>
+          <p>Ao iniciar a rota, o mapa inclina e acompanha o sentido do carro, com alternância rápida entre 3D e 2D, orientação por voz e atalhos para Casa e Trabalho.</p>
+        </div>
+        <div class="card reveal">
+          <div class="card-icon">✓</div>
+          <h3>Sem anúncios e sem cadastro obrigatório</h3>
+          <p>Abriu, escolheu o destino e saiu dirigindo. Interface limpa, leve e sem interrupções na tela.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalar" class="reveal">
+      <div class="section-head">
+        <div class="section-tag">Instalação rápida</div>
+        <h2>Como instalar o APK no Android</h2>
+      </div>
+      <div class="steps">
+        <div class="card reveal">
+          <div class="step-num">1</div>
+          <h3>Baixe o arquivo APK</h3>
+          <p>Toque no botão de download nesta página pelo seu celular Android para baixar o arquivo oficial direto do GitHub Releases.</p>
+        </div>
+        <div class="card reveal">
+          <div class="step-num">2</div>
+          <h3>Permita a instalação</h3>
+          <p>Ao abrir o APK, se o Android pedir, ative a permissão "Instalar apps desconhecidos" para o seu navegador.</p>
+        </div>
+        <div class="card reveal">
+          <div class="step-num">3</div>
+          <h3>Comece a dirigir</h3>
+          <p>Abra o RotaFluida, libere a permissão de localização e teste o modo Anti-Trânsito no seu próximo trajeto.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <div class="cta-box">
+        <svg class="cta-logo" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="108" height="108" rx="24" fill="#0B1324"/>
+          <path fill="#00E5FF" d="M54,22 L78,78 L54,66 L30,78 Z"/>
+          <path fill="#00E676" d="M54,30 L69,69 L54,61 L54,30 Z"/>
+        </svg>
+        <h2>Teste o RotaFluida hoje mesmo</h2>
+        <p>Download direto, gratuito e sem necessidade de criar conta.</p>
+        <a class="btn-primary" href="https://github.com/Andevll/rotafluida-app/releases/download/v1.3.2/RotaFluida-v1.3.2.apk">
+          Baixar RotaFluida v1.3.2 (.apk)
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      RotaFluida para Android · Distribuição oficial via <a href="https://github.com/Andevll/rotafluida-app/releases" style="text-decoration: underline;">GitHub Releases</a>
+    </div>
+  </footer>
+
+  <script>
+    // Scroll reveal stagger
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e, idx) => {
+        if (e.isIntersecting) {
+          e.target.style.transitionDelay = `${(idx % 3) * 80}ms`;
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    // Subtle animated fluidity counter on load
+    const fEl = document.getElementById('fluidezNum');
+    let cur = 68;
+    const t = setInterval(() => {
+      cur += 2;
+      if (cur >= 92) { cur = 92; clearInterval(t); }
+      fEl.textContent = cur;
+    }, 35);
+
+    // Gentle speed variation
+    const sEl = document.getElementById('speedNum');
+    const speeds = [54, 55, 56, 55, 53, 54];
+    let si = 0;
+    setInterval(() => { si = (si + 1) % speeds.length; sEl.textContent = speeds[si]; }, 2200);
+
+    // Subtle 3D hover tilt on desktop
+    const phone = document.getElementById('phoneCard');
+    if (window.matchMedia('(pointer: fine)').matches) {
+      phone.addEventListener('mousemove', (e) => {
+        const r = phone.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        phone.style.animation = 'none';
+        phone.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg) translateY(-4px)`;
+      });
+      phone.addEventListener('mouseleave', () => {
+        phone.style.transform = '';
+        phone.style.animation = 'floatPhone 5.5s ease-in-out infinite';
+      });
+    }
+  </script>
+</body>
+</html>
